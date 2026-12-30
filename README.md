@@ -1,130 +1,166 @@
-🛡️ Vigilant-X
+<div align="center">
 
-Autonomous Threat Intelligence & Active Incident Response Engine
+# Vigilant-X
 
-Un outil CLI défensif et interactif d'analyse forensique de logs SSH avec contre-mesures actives en temps réel.
+**Autonomous Threat Intelligence & Active Incident Response Engine**
 
-Fonctionnalités • Installation • Utilisation • Architecture • Auteur
+*A defensive, interactive CLI tool for SSH log forensics, real-time Threat Intelligence enrichment, and Linux kernel-level mitigation via `iptables`.*
 
-📌 Présentation
+[![Python 3.8+](https://img.shields.io/badge/Python-3.8%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![Platform: Linux](https://img.shields.io/badge/Platform-Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://www.kernel.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-2ea44f?style=for-the-badge)](LICENSE)
+[![Focus: SecOps](https://img.shields.io/badge/SecOps-Active%20Defense-d73a4a?style=for-the-badge)](#architecture--security)
 
-Vigilant-X est une solution de sécurité défensive conçue pour automatiser la détection des attaques par force brute (ex: échecs de connexion SSH), enrichir la menace via de la Threat Intelligence géolocalisée, et exécuter des contre-mesures d'isolement au niveau du noyau Linux (iptables).
+[Overview](#overview) • [Key Features](#key-features) • [Screenshots](#screenshots) • [Installation](#installation) • [Usage](#usage) • [Architecture & Security](#architecture--security) • [Project Structure](#project-structure) • [Author](#author)
 
-Développé dans une approche SecOps & Interactive Incident Response, il permet à un opérateur de sécurité d'analyser rapidement des journaux d'événements et d'isoler manuellement ou en masse les adresses IP malveillantes.
+</div>
 
-✨ Fonctionnalités
+---
 
-🔍 Analyse Forensique Hôte : Parsing haute performance des tentatives de connexion SSH infructueuses (Invalid user / Failed password).
+## Overview
 
-⚡ Regex Durcie (ReDoS Anti-Pattern) : Expression régulière optimisée pour éviter les vulnérabilités de déni de service sur des logs à forte volumétrie.
+**Vigilant-X** is a defensive cybersecurity tool built to automate the detection of SSH brute-force attacks (`Failed password` / `Invalid user` events), enrich suspicious IP addresses with geolocated Threat Intelligence, and execute immediate network isolation countermeasures at the Linux kernel level using `iptables`.
 
-🌐 Threat Intel & Geolocation : Consultation dynamique via API REST (pays, ville, ISP/ASN) avec filtrage strict des réseaux privés (RFC 1918) et boucle locale.
+Designed around a **SecOps & Interactive Incident Response** workflow, Vigilant-X enables security analysts to inspect authentication logs rapidly, assess threat origins, export structured audit reports, and selectively or globally drop hostile IPs in real time.
 
-🎯 Réponse aux Incidents Interactive : Interface de décision permettant à l'opérateur de bloquer des cibles ciblées (1 3), la totalité des menaces (all), ou d'ignorer.
+---
 
-🧱 Défense Active (Active Mitigation) : Application instantanée de règles de filtrage réseau iptables -j DROP sans dépendances externes tierces.
+## Key Features
 
-📄 Exportation de Rapports : Génération de rapports d'audit structurés au format JSON ou CSV (-o / --output).
+- **Host-Based SSH Log Forensics**: Parses SSH authentication logs to detect and count failed login attempts (`Failed password` and `Invalid user` patterns).
+- **ReDoS-Resistant Pattern Matching**: Uses a linear-time regular expression without nested quantifiers to safely process large log files without catastrophic backtracking.
+- **Automated Threat Intelligence Enrichment**: Queries the [ipinfo.io](https://ipinfo.io/) REST API to retrieve country, city, and ISP/ASN metadata for each flagged public IP while automatically filtering out private (RFC 1918), loopback, and reserved ranges.
+- **Interactive Active Defense Interface**: Lets the operator isolate specific targets by index (e.g., `1 3`), block all detected threats at once (`all`), or exit without modifying firewall rules.
+- **Native Kernel-Level Mitigation**: Applies stealth `iptables -A INPUT -s <IP> -j DROP` rules directly without requiring external firewall wrappers.
+- **Structured Report Export**: Exports incident findings to `.json` or `.csv` (`-o` / `--output`) for auditing, SIEM ingestion, or incident documentation.
+- **Built-in Simulation Dataset**: Ships with `test.log` (423 lines of simulated SSH telemetry) so you can safely test detection and reporting without touching production logs.
 
-🧪 Environnement de Test Intégré : Fourni avec un dataset de simulation (test.log) de 300+ lignes pour valider le comportement sans impacter vos logs réels.
+---
 
-🛠️ Installation
+## Screenshots
 
-Prérequis
+### Incident Report & Interactive Active Defense
+Running `python3 Vigilant-X.py test.log` parses the dataset, enriches flagged IPs with Threat Intelligence, displays forensics metrics, and opens the interactive mitigation prompt:
 
-Système d'exploitation : Linux (Kali Linux, Ubuntu, Debian, RHEL)
+![Vigilant-X Incident Report and Interactive Active Defense](assets/vigilant-x-demo.jpg)
 
-Python 3.8+
+### Kernel Firewall Verification (`iptables`) & CLI Help Menu
+Verifying the applied `DROP` rule in the `INPUT` chain (`sudo iptables -L INPUT -n --line-numbers`) alongside the built-in `--help` menu:
 
-Privilèges sudo (nécessaires pour l'application des règles iptables)
+![Vigilant-X iptables Rule and Help Menu](assets/iptables-and-help.jpg)
 
-Cloner le projet & Installez les dépendances
+---
 
+## Installation
+
+### Prerequisites
+
+- **Operating System**: Linux (Kali Linux, Ubuntu, Debian, RHEL, etc.)
+- **Python**: 3.8 or higher
+- **Privileges**: `sudo` / root access (required to apply `iptables` rules; read-only log analysis works without root on readable files)
+
+### Setup
+
+```bash
 git clone https://github.com/saadobr/Vigilant-X.git
 cd Vigilant-X
 pip3 install colorama requests
+```
 
+---
 
-🚀 Utilisation
+## Usage
 
-1. Test immédiat (avec le log de démonstration)
+### Quick Start (Demo Dataset)
 
+```bash
 sudo python3 Vigilant-X.py test.log
+```
 
+### CLI Options
 
-2. Options et Commandes Avancées
+| Flag | Argument | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `logfile` | `PATH` | *(required)* | Path to the target SSH log file (e.g., `test.log` or `/var/log/auth.log`) |
+| `-t`, `--threshold` | `INT` | `3` | Minimum number of failed login attempts required to flag an IP |
+| `-o`, `--output` | `FILE` | `None` | Export threat intelligence report to a `.json` or `.csv` file |
+| `-h`, `--help` | — | — | Display the help menu and exit |
 
-# Modifier le seuil de déclenchement (ex: alerter à partir de 5 échecs)
+### Examples
+
+```bash
+# Flag only IPs with 5 or more failed attempts
 sudo python3 Vigilant-X.py test.log -t 5
 
-# Exporter les résultats au format JSON
+# Export findings to a JSON report
 sudo python3 Vigilant-X.py test.log -o report.json
 
-# Exporter les résultats au format CSV
+# Export findings to a CSV report
 sudo python3 Vigilant-X.py test.log -o report.csv
 
-# Afficher le menu d'aide
+# Analyze system SSH logs on Debian/Ubuntu/Kali
+sudo python3 Vigilant-X.py /var/log/auth.log -t 5 -o incident_report.json
+
+# Display the help menu
 python3 Vigilant-X.py --help
+```
 
+### Interactive Defense Commands
 
-🖥️ Flux d'Exécution
+Once the scan completes and threats are listed, Vigilant-X prompts for an action:
 
-  ╔═══════════════════════════════════════════════════════════════╗
-  ║                     V I G I L A N T - X                       ║
-  ║        Autonomous Threat Intelligence & Log Forensics         ║
-  ╚═══════════════════════════════════════════════════════════════╝
+```text
+[s4yem@Vigilant-X] Select action ->
+```
 
-  [!] Engine Mode : Production Defensive Parser (Native Iptables Defense)
-  [+] Lead Operator : s4yem
+| Input | Action |
+| :--- | :--- |
+| `1` or `1 3` | Block the specified target IP(s) by their alert index |
+| `all` | Drop all flagged public IPs immediately |
+| `Enter` | Skip mitigation and exit cleanly |
 
-[✔] Ingesting log telemetry (test.log) - COMPLETE
-[✔] Parsing failure counters & threshold filters - COMPLETE
+Verify active firewall rules at any time:
 
-===================== INCIDENT REPORT =====================
+```bash
+sudo iptables -L INPUT -n --line-numbers
+```
 
-[1] HIGH SEVERITY ALERT: Hostile IP Detected -> 185.220.101.5
-    ├── Failed Login Count : 93
-    └── Threat Intel Data  : Country: DE | City: Berlin | ISP: AS60729
+---
 
-=================== METRICS & FORENSICS ===================
-  ├── Total Log Lines Processed : 423
-  ├── Unique IPs Identified     : 4
-  └── Threshold Trigger Applied : >= 3 attempts
-============================================================
+## Architecture & Security
 
-[?] ACTIVE DEFENSE INTERFACE:
-    - Enter space-separated numbers to block specific IPs (e.g., 1 3)
-    - Type 'all' to block all detected threats instantly
-    - Press Enter to skip and exit without blocking
+- **Input & File Validation**: Verifies that the target log path exists and points to a regular file (`os.path.isfile`) before reading, with graceful handling for missing files and permission errors.
+- **Command Injection Prevention**: Invokes `iptables` via `subprocess.run` using explicit argument lists (without `shell=True`), preventing shell injection.
+- **Private Network Safeguard**: Validates addresses with Python's `ipaddress` module to prevent external API lookups or accidental `iptables` lockouts on loopback, private (RFC 1918), or reserved subnets.
+- **Stealth Network Mitigation**: Uses `DROP` rather than `REJECT` so packets from hostile sources are silently discarded without sending ICMP/TCP responses back to attackers.
 
-[s4yem@Vigilant-X] Select action -> 1
+---
 
-[*] Applying counter-measure for target [1]...
-[+] ACTIVE DEFENSE SUCCESS: IP 185.220.101.5 dropped via iptables.
+## Project Structure
 
-
-🔒 Architecture & Sécurité
-
-Protection contre le Path Traversal : Validation via os.path.isfile empêchant la lecture non autorisée de dossiers système.
-
-Principe de Séparation des Privilèges : Exécution explicite des appels système via des listes d'arguments ciblées (subprocess.run), empêchant toute injection de commande shell.
-
-Réseau Furtif : Blocage configuré sur DROP au lieu de REJECT, assurant un isolement complet sans réponse réseau envers les attaquants.
-
-📁 Structure du Projet
-
+```text
 Vigilant-X/
-├── Vigilant-X.py   # Code source principal
-├── test.log        # Jeu de données de test (300+ lignes)
-└── README.md       # Documentation GitHub
+├── assets/
+│   ├── vigilant-x-demo.jpg     # Incident report & interactive defense screenshot
+│   └── iptables-and-help.jpg   # iptables rule verification & --help menu screenshot
+├── Vigilant-X.py               # Main log forensics, threat intel & active defense engine
+├── test.log                    # Simulated SSH authentication log dataset (423 lines)
+├── LICENSE                     # MIT License
+└── README.md                   # Project documentation
+```
 
+---
 
-👤 Auteur
+## License
 
-s4yem
+This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
 
-GitHub : @saadobr
+---
 
-Domaine : Cybersecurity / SecOps & Defensive Engineering
+## Author
 
-Projet développé à des fins éducatives et de présentation de portfolio en cybersécurité.
+**s4yem** — Cybersecurity / SecOps & Defensive Engineering
+
+- GitHub: [@saadobr](https://github.com/saadobr)
+
+> *Developed for educational purposes and as a defensive cybersecurity portfolio project. Always test firewall rules in a controlled environment before deploying on production hosts.*
